@@ -5,8 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Connect 4 — minimal board</title>
   <style>
+    
     :root { --cols: 7; --rows: 6; }
-    body { font-family: system-ui, sans-serif; display: grid; place-items: center; min-height: 100vh; background: #f6f7fb; }
+    body { 
+      font-family: system-ui, sans-serif;
+       display: grid;
+        place-items: center;
+         min-height: 100vh;
+          background: #282e3c; }
     .wrap { display: grid; gap: 12px; }
     .status { text-align: center; font-weight: 600; }
     .board {
@@ -16,7 +22,7 @@
       gap: 8px; padding: 12px; background: #0b5ed7; border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,0.15);
       cursor: pointer; user-select: none; position: relative;
     }
-    .cell { width: 64px; height: 64px; background: #e9eef9; border-radius: 50%; display: grid; place-items: center; }
+    .cell { width: 64px; height: 64px; background: #282e3c; border-radius: 50%; display: grid; place-items: center; }
     .disc { width: 56px; height: 56px; border-radius: 50%; }
     .p1 { background: #e63946; }
     .p2 { background: #ffd166; }
@@ -43,10 +49,10 @@
 
   function init() {
     grid = Array.from({length: ROWS}, () => Array(COLS).fill(0));
-    turn = 1; // 1 = Player 1 (red), 2 = Player 2 (yellow)
+    turn = 0; // 0 = humanity, 1 = ai
     gameOver = false;
     draw();
-    statusEl.textContent = `Player ${turn}'s turn (${turn===1?'red':'yellow'})`;
+    statusEl.textContent = 'humanity\'s turn';
   }
 
   function draw() {
@@ -94,28 +100,83 @@
 
   function isFull() { return grid.every(row => row.every(v => v!==0)); }
 
-  boardEl.addEventListener('click', (e) => {
-    if (gameOver) return;
+  boardEl.addEventListener('click', async (e) => {
+    if (turn !== 0 || gameOver) return;
     const target = e.target.closest('.cell');
     if (!target) return;
     const col = +target.dataset.col;
     const row = drop(col);
-    if (row === -1) return; // column full
-    grid[row][col] = turn;
+    if (row === -1) return;
+    grid[row][col] = 1;
     draw();
     if (checkWin(row, col)) {
-      statusEl.textContent = `Player ${turn} wins!`;
+      statusEl.textContent = 'Humanity wins.';
       gameOver = true;
       return;
     }
     if (isFull()) {
-      statusEl.textContent = 'Draw!';
-      gameOver = true; return;
+      statusEl.textContent = 'ddraw';
+      gameOver = true;
+      return;
     }
-    turn = 3 - turn; // toggle 1 <-> 2
-    statusEl.textContent = `Player ${turn}'s turn (${turn===1?'red':'yellow'})`;
+    await doItNowCornelius();
   });
 
+  function serialiseThis() {
+    return [...grid].reverse().flat().map(v => (v===0 ? '0' : v===1 ? 'X' : 'O')).join(',');
+  }
+
+  async function doItNowCornelius() {
+    turn = 1;
+    statusEl.textContent = 'bigman is thinking 🤔 ';
+    const bs = serialiseThis();
+    let aiCol;
+    try {
+      const response = await fetch('http://127.0.0.1:5000/get-move', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({state: bs})
+      });
+      if (!response.ok) { throw new Error(`Server Error: ${response.statusText}`); }
+
+      const data = await response.json();
+      if(data.error) { throw new Error(`Bot dumb: ${data.error}`); }
+      aiCol = Number(data.bot_move);
+      if(!Number.isInteger(aiCol) || aiCol < 0 || aiCol > COLS) {
+        statusEl.textContent = 'bigman returned an invalid move brudda';
+        gameOver = true;
+        return;
+      }
+    } catch (error) {
+      console.error("Error fetching move: ", error);
+      statusEl.textContent = "Error fetching move.";
+      gameOver = true;
+      return;
+    }
+
+    const row = drop(aiCol);
+    if (row === -1) {
+      console.error(`bot dumb, gave invalid col: ${aiCol}`);
+      statusEl.textContent = 'bigman brain fade :(';
+      gameOver = true;
+      return;
+    }
+    grid[row][aiCol] = 2;
+    draw();
+
+    if(checkWin(row, aiCol)) {
+      statusEl.textContent = "bigman wins.";
+      gameOver = true;
+      return;
+    }
+    if(isFull()) {
+      statusEl.textContent = "you drew bigman";
+      gameOver = true;
+      return;
+    }
+    turn = 0;
+    statusEl.textContent = "human's turn.";
+  }
   resetBtn.addEventListener('click', init);
 
   init();

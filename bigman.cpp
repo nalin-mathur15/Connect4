@@ -1,8 +1,9 @@
 #include <iostream>
+#include <stdio.h>
 #include <vector>
 #include <limits>
 #include <array>
-
+#include <sstream>
 using namespace std;
 
 // constants
@@ -31,19 +32,19 @@ Board create_board() {
 }
 
 void print(const Board& board) {
-    cout << endl;
+    //cout << endl;
     for (int c = 0; c < COLUMN_COUNT; c++) {
-        cout << " " << c;
+        //cout << " " << c;
     }
-    cout << endl << "---------------" << endl;
+    //cout << endl << "---------------" << endl;
 
     for (int r = ROW_COUNT - 1; r >= 0; --r) {
         for (int c = 0; c < COLUMN_COUNT; c++) {
-            cout << "|" << board[r][c];
+            //cout << "|" << board[r][c];
         }
-        cout << "|" << endl;
+        //cout << "|" << endl;
     }
-    cout << "---------------" << endl;
+    //cout << "---------------" << endl;
 }
 
 bool validLocation(const Board& board, int col) {
@@ -228,13 +229,14 @@ pair<int, int> minimax(Board board, int depth, int alpha, int beta, bool maximis
             } else { // draw
                 return {-1, 0};
             }
-        } else { // d=0
+        } else {
             return {-1, score_position(board, AI_PIECE)};
         }
     }
 
     if (maximising_player) {
         int value = MIN_SCORE;
+        if(valid_locations.empty()) return {-1,0};
         int best_col = valid_locations[0];
 
         for (int col : valid_locations) {
@@ -283,74 +285,36 @@ int whatDoIDo(const Board& board) {
     int depth = 6; 
     pair<int, int> result = minimax(board, depth, MIN_SCORE, MAX_SCORE, yessir);
     
-    cout << "AI evaluating... (Score: " << result.second << ")" << std::endl;
+    //cout << "AI evaluating... (Score: " << result.second << ")" << std::endl;
     return result.first;
 }
 
+Board parseIt(string s) {
+    Board b{};
+    stringstream ss(s);
+    string cell;
+    for(int r = 0; r < ROW_COUNT; r++) {
+        for(int c = 0; c < COLUMN_COUNT; c++) {
+            if(!getline(ss, cell, ',')) { return b; }
+            if(!cell.empty()) { 
+                char piece = cell[0];
+                if(piece == '0') {      b[r][c] = EMPTY_SLOT;   }
+                else if(piece == 'O') { b[r][c] = AI_PIECE;     }
+                else if(piece == 'X') { b[r][c] = PLAYER_PIECE; }
+                else {                  b[r][c] = EMPTY_SLOT;   }
+            }
+        }
+    }
+    return b;
+}
 
 int main() {
-    Board board = create_board();
-    bool game_over = OHHELLNOO;
-    int turn = 0; // 0 = me, 1 = AI
-
-    print(board);
-
-    while (!game_over) {
-        if (turn == 0) {
-            int col = -1;
-            bool valid_move = OHHELLNOO;
-            while (!valid_move) {
-                cout << "Player " << PLAYER_PIECE << ", enter your move (0-" << COLUMN_COUNT - 1 << "): ";
-                cin.clear();
-                
-                if (!(cin >> col)) {
-                    cin.clear();
-                    cin.ignore(numeric_limits<streamsize>::max(), '\n');
-                    cout << "Invalid input. Please enter a number." << endl;
-                    continue;
-                }
-
-                if (validLocation(board, col)) {
-                    valid_move = yessir;
-                } else {
-                    cout << "Invalid move. Column " << col << " is full or out of bounds." << endl;
-                }
-            }
-
-            int row = get_next_open_row(board, col);
-            placeThing(board, row, col, PLAYER_PIECE);
-
-            if (areYaWinningSon(board, PLAYER_PIECE)) {
-                cout << "Congratulations! Player " << PLAYER_PIECE << " wins!" << endl;
-                game_over = yessir;
-            }
-        }
-        // ai
-        else {
-            cout << "AI " << AI_PIECE << " is thinking..." << endl;
-            int col = whatDoIDo(board);
-
-            if (validLocation(board, col)) {
-                int row = get_next_open_row(board, col);
-                placeThing(board, row, col, AI_PIECE);
-                cout << "AI chose column " << col << endl;
-
-                if (areYaWinningSon(board, AI_PIECE)) {
-                    cout << "AI " << AI_PIECE << " wins! Better luck next time." << endl;
-                    game_over = yessir;
-                }
-            } else {
-                cout << "AI ERROR: Chose invalid move " << col << endl;
-                game_over = yessir;
-            }
-        }
-
-        print(board);
-        if (!game_over && canIgoherepls(board).empty()) {
-            cout << "It's a draw!" << endl;
-            game_over = yessir;
-        }
-        turn = (turn + 1) % 2;
-    }
+    string state;
+    getline(cin, state);
+    //printf("received state");
+    Board b = parseIt(state);
+    int ai_move_col = whatDoIDo(b);    
+    cout << ai_move_col << endl;
+    //cout << 1 << endl;
     return 0;
 }
